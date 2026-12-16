@@ -145,7 +145,8 @@ The Expo log standard, shared by every service (Spring and Nest) so the shared L
 - Trace: `traceContextMiddleware` (`src/tracing/`, first in `AppModule`) joins a valid incoming
   `traceparent` or starts a new trace, replaces the header with the gateway's own span (http-proxy
   forwards it, so the upstream service joins as a child) and sets `X-Trace-Id` on the response.
-  `tracestate` passes through unchanged for a joined trace and is removed for a new one.
+  `tracestate` is kept for a joined trace and removed for a new one. Parsing and writing both headers
+  is done by `W3CTraceContextPropagator` from `@opentelemetry/core` (no OTel SDK).
   Every line written while handling the request, the access log included, adds `traceId`.
 - Never log a JWT, key, header value, query string, or the Config Server body.
 

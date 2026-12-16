@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
-import { currentTrace, type TraceContext } from './trace-context';
+import type { SpanContext } from '@opentelemetry/api';
+import { currentTrace } from './trace-context';
 import { traceContextMiddleware } from './trace-context.middleware';
 
 const TRACE_ID = '4bf92f3577b34da6a3ce929d0e0e4736';
@@ -10,12 +11,9 @@ function run(traceparent?: string, tracestate?: string) {
     traceparent,
     tracestate,
   };
-  const req = {
-    headers,
-    header: (name: string) => headers[name],
-  } as unknown as Request;
+  const req = { headers } as unknown as Request;
   const setHeader = jest.fn();
-  let seen: TraceContext | undefined;
+  let seen: SpanContext | undefined;
 
   traceContextMiddleware(req, { setHeader } as unknown as Response, () => {
     seen = currentTrace();
