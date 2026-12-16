@@ -29,19 +29,57 @@ describe('trace context', () => {
     undefined,
     '',
     'garbage',
-    `01-${TRACE_ID}-${SPAN_ID}-01`,
     `00-${'0'.repeat(32)}-${SPAN_ID}-01`,
     `00-${TRACE_ID}-${'0'.repeat(16)}-01`,
     `00-${TRACE_ID.slice(1)}-${SPAN_ID}-01`,
+    `00-${TRACE_ID.toUpperCase()}-${SPAN_ID}-01`,
+    `00-${TRACE_ID}-${SPAN_ID}-01-extra`,
+    `00-${TRACE_ID}-${SPAN_ID}-01.`,
+    `ff-${TRACE_ID}-${SPAN_ID}-01`,
+    `cc-${TRACE_ID}-${SPAN_ID}-01.extra`,
   ])('starts a new trace for an invalid header (%s)', (header) => {
     expect(parseTraceparent(header)).toBeUndefined();
-    expect(createTraceContext(header).traceId).toMatch(/^[0-9a-f]{32}$/);
+    const context = createTraceContext(header);
+    expect(context.traceId).toMatch(/^[0-9a-f]{32}$/);
+    expect(context.traceId).not.toBe(TRACE_ID);
   });
 
-  it('accepts an uppercase header', () => {
+  it.each([
+    `01-${TRACE_ID}-${SPAN_ID}-01`,
+    `cc-${TRACE_ID}-${SPAN_ID}-01`,
+    `cc-${TRACE_ID}-${SPAN_ID}-01-what-the-future-will-be-like`,
+  ])('joins a higher version (%s) by its first four fields', (header) => {
+    expect(parseTraceparent(header)).toEqual({
+      traceId: TRACE_ID,
+      parentSpanId: SPAN_ID,
+      sampled: true,
+    });
+  });
+
+  it('drops unknown flags and always sends version 00', () => {
+    const context = createTraceContext(`cc-${TRACE_ID}-${SPAN_ID}-ff-x`);
+
+    expect(formatTraceparent(context)).toBe(
+      `00-${TRACE_ID}-${context.spanId}-01`,
+    );
+  });
+
+  it('keeps the tracestate of a valid traceparent unchanged', () => {
+    const tracestate = 'congo=t61rcWkgMzE, rojo=00f067aa0ba902b7';
+
     expect(
-      parseTraceparent(`00-${TRACE_ID.toUpperCase()}-${SPAN_ID}-01`)?.traceId,
-    ).toBe(TRACE_ID);
+      createTraceContext(`00-${TRACE_ID}-${SPAN_ID}-01`, tracestate).tracestate,
+    ).toBe(tracestate);
+  });
+
+  it.each([
+    ['traceparent is missing', undefined, 'congo=t61rcWkgMzE'],
+    ['traceparent is invalid', 'garbage', 'congo=t61rcWkgMzE'],
+    ['tracestate is empty', `00-${TRACE_ID}-${SPAN_ID}-01`, ' , '],
+  ])('drops the tracestate when %s', (_case, traceparent, tracestate) => {
+    expect(createTraceContext(traceparent, tracestate)).not.toHaveProperty(
+      'tracestate',
+    );
   });
 
   it('formats a traceparent header', () => {

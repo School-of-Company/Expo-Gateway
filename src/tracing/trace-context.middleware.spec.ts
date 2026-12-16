@@ -5,8 +5,11 @@ import { traceContextMiddleware } from './trace-context.middleware';
 const TRACE_ID = '4bf92f3577b34da6a3ce929d0e0e4736';
 const SPAN_ID = '00f067aa0ba902b7';
 
-function run(traceparent?: string) {
-  const headers: Record<string, string | undefined> = { traceparent };
+function run(traceparent?: string, tracestate?: string) {
+  const headers: Record<string, string | undefined> = {
+    traceparent,
+    tracestate,
+  };
   const req = {
     headers,
     header: (name: string) => headers[name],
@@ -18,7 +21,7 @@ function run(traceparent?: string) {
     seen = currentTrace();
   });
 
-  return { forwarded: headers.traceparent, setHeader, seen: seen! };
+  return { forwarded: headers.traceparent, headers, setHeader, seen: seen! };
 }
 
 describe('traceContextMiddleware', () => {
@@ -29,6 +32,26 @@ describe('traceContextMiddleware', () => {
     expect(seen.spanId).not.toBe(SPAN_ID);
     expect(forwarded).toBe(`00-${TRACE_ID}-${seen.spanId}-01`);
     expect(setHeader).toHaveBeenCalledWith('X-Trace-Id', TRACE_ID);
+  });
+
+  it('forwards the tracestate of a joined trace unchanged', () => {
+    const { headers } = run(
+      `00-${TRACE_ID}-${SPAN_ID}-01`,
+      'congo=t61rcWkgMzE',
+    );
+
+    expect(headers.tracestate).toBe('congo=t61rcWkgMzE');
+  });
+
+  it('removes the tracestate when it starts a new trace', () => {
+    for (const header of [
+      undefined,
+      `00-${TRACE_ID.toUpperCase()}-${SPAN_ID}-01`,
+    ]) {
+      const { headers } = run(header, 'congo=t61rcWkgMzE');
+
+      expect(headers).not.toHaveProperty('tracestate');
+    }
   });
 
   it('starts a trace and forwards it when the header is missing or invalid', () => {
