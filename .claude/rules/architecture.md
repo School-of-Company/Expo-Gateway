@@ -13,6 +13,7 @@ src/
 ├── metrics/       — MetricsService (prom-client registry) + the separate-port /metrics server.
 ├── cors/          — Credentialed CORS + Origin check on writes (middleware, before guards).
 ├── logging/       — JsonLogger (pino): the standard JSON log line, installed in main.ts before bootstrap.
+├── tracing/       — W3C trace context (AsyncLocalStorage) and the middleware that sets and forwards it.
 └── health/        — GET /health only. Nothing else belongs here.
 ```
 

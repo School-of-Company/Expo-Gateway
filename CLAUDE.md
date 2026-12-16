@@ -54,6 +54,7 @@ expo-gateway/
 │   ├── proxy/                        # Catch-all controller, route resolution, load balancing,
 │   │                                 # request-metrics middleware, background Eureka poller
 │   ├── cors/                         # Credentialed CORS + Origin check on writes (optional `cors` config)
+│   ├── tracing/                      # W3C `traceparent` context (AsyncLocalStorage) + its middleware
 │   ├── metrics/                      # MetricsService (prom-client) + separate-port /metrics server
 │   └── health/                       # GET /health only
 ├── monitoring/                       # Prometheus config + alert rules, Grafana provisioning + dashboard
@@ -70,6 +71,7 @@ expo-gateway/
 
 ```
 Client → Gateway
+  traceContextMiddleware (join a valid `traceparent` or start a trace; forward the gateway's span)
   HttpAccessLogMiddleware (one `HttpAccess` line when the response ends)
   CorsMiddleware (only with `cors`: preflight 204/403, foreign-Origin write 403)
   ThrottlerGuard (IP-based, 429 on exceed)
@@ -140,6 +142,10 @@ The Expo log standard, shared by every service (Spring and Nest) so the shared L
   rejections and gateway 404/502/503/504 are logged too. `/health`, `/docs/**` and the
   `docs.services[].url` fetches are skipped. `HTTP_ACCESS_LOG_ENABLED=false` turns it off
   (default on). The path never includes the query string; add no header/cookie/body/IP fields.
+- Trace: `traceContextMiddleware` (`src/tracing/`, first in `AppModule`) joins a valid incoming
+  `traceparent` or starts a new trace, replaces the header with the gateway's own span (http-proxy
+  forwards it, so the upstream service joins as a child) and sets `X-Trace-Id` on the response.
+  Every line written while handling the request, the access log included, adds `traceId`.
 - Never log a JWT, key, header value, query string, or the Config Server body.
 
 ---

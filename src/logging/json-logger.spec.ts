@@ -1,5 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { Writable } from 'node:stream';
+import { createTraceContext, runWithTrace } from '../tracing/trace-context';
 import { createPino, JsonLogger } from './json-logger';
 
 function capture(level = 'trace') {
@@ -80,5 +81,19 @@ describe('JsonLogger', () => {
     logger.debug('hidden');
 
     expect(lines).toHaveLength(0);
+  });
+
+  it('adds traceId only to lines written inside a request trace', () => {
+    const { lines, logger } = capture();
+    const trace = createTraceContext();
+
+    runWithTrace(trace, () => logger.log('inside'));
+    logger.log('outside');
+
+    expect(lines[0]).toMatchObject({
+      message: 'inside',
+      traceId: trace.traceId,
+    });
+    expect(lines[1]).not.toHaveProperty('traceId');
   });
 });

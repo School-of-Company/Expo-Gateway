@@ -2,6 +2,11 @@ import { EventEmitter } from 'node:events';
 import { Logger } from '@nestjs/common';
 import type { NextFunction, Request, Response } from 'express';
 import type { GatewayConfigService } from '../config/gateway-config.service';
+import {
+  createTraceContext,
+  currentTrace,
+  runWithTrace,
+} from '../tracing/trace-context';
 import { HttpAccessLogMiddleware } from './http-access-log.middleware';
 import type { RouteResolverService } from './route-resolver.service';
 
@@ -104,6 +109,20 @@ describe('HttpAccessLogMiddleware', () => {
     expect(error).toHaveBeenCalledTimes(1);
     expect(error.mock.calls[0][0]).toMatch(/^GET \/a status: 499 \(\d+ms\)/);
     expect(info).not.toHaveBeenCalled();
+  });
+
+  it('writes the line in the trace of the request, even after it left', () => {
+    const { run, finish } = setup();
+    const trace = createTraceContext();
+    let logged: unknown;
+    info.mockImplementation(() => {
+      logged = currentTrace();
+    });
+
+    runWithTrace(trace, () => run('/a'));
+    finish(200);
+
+    expect(logged).toBe(trace);
   });
 
   it('omits the app suffix for unrouted paths', () => {
