@@ -22,6 +22,7 @@ import { MetricsModule } from './metrics/metrics.module';
 import { ProxyModule } from './proxy/proxy.module';
 import { DocsController } from './docs/docs.controller';
 import { HealthController } from './health/health.controller';
+import { traceContextMiddleware } from './tracing/trace-context.middleware';
 
 @Module({
   imports: [
@@ -161,9 +162,10 @@ export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer): void {
     // Middleware runs before guards, so preflights and foreign-origin writes
     // are settled before the throttler or JWT verification see them. The
-    // access log goes first so those CORS answers (204/403) are logged too.
+    // access log goes first so those CORS answers (204/403) are logged too,
+    // right after the trace context it reads.
     consumer
-      .apply(HttpAccessLogMiddleware, CorsMiddleware)
+      .apply(traceContextMiddleware, HttpAccessLogMiddleware, CorsMiddleware)
       .forRoutes('{*splat}');
   }
 }
