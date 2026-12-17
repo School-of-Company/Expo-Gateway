@@ -6,11 +6,11 @@ import {
 } from './trace-context';
 
 /**
- * Gives every request a trace context for its log lines. A valid incoming
- * `traceparent` is joined, otherwise the trace starts here. The trace headers
- * are replaced with the gateway's own span because http-proxy forwards
- * `req.headers`, so the upstream service joins the same trace as a child.
- * `tracestate` is kept for a joined trace and removed for a new one.
+ * Starts a new trace for every request. The gateway is the edge, so a client's
+ * `traceparent` and `tracestate` are not trusted: a client could pick the
+ * `traceId` or send `tracestate` to every service. Both headers are replaced
+ * with the gateway's own span because http-proxy forwards `req.headers`, so
+ * the upstream service joins the trace as a child.
  * `X-Trace-Id` lets a client or operator find the request in the logs.
  */
 export function traceContextMiddleware(
@@ -18,7 +18,7 @@ export function traceContextMiddleware(
   res: Response,
   next: NextFunction,
 ): void {
-  const context = createTraceContext(req.headers);
+  const context = createTraceContext();
   delete req.headers.tracestate;
   Object.assign(req.headers, traceHeaders(context));
   res.setHeader('X-Trace-Id', context.traceId);
