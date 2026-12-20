@@ -1,6 +1,7 @@
 ---
 paths:
   - "src/logging/**"
+  - "src/tracing/**"
   - "src/proxy/http-access-log.middleware.ts"
   - "src/main.ts"
 ---
@@ -30,4 +31,10 @@ The Expo log standard, shared by every service (Spring and Nest) so the shared L
   rejections and gateway 404/502/503/504 are logged too. `/health`, `/docs/**` and the
   `docs.services[].url` fetches are skipped. `HTTP_ACCESS_LOG_ENABLED=false` turns it off
   (default on). The path never includes the query string; add no header/cookie/body/IP fields.
+- Trace: `traceContextMiddleware` (`src/tracing/`, first in `AppModule`) always starts a new trace.
+  A client's `traceparent` is ignored and its `tracestate` is removed (the gateway is the edge; see
+  `.claude/rules/security.md`). It sets `traceparent` to the gateway's own span (http-proxy forwards
+  it, so the upstream service joins as a child) and sets `X-Trace-Id` on the response. Writing the
+  header is done by `W3CTraceContextPropagator` from `@opentelemetry/core` (no OTel SDK).
+  Every line written while handling the request, the access log included, adds `traceId`.
 - Never log a JWT, key, header value, query string, or the Config Server body.

@@ -3,6 +3,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import pino from 'pino';
 import type { DestinationStream, Level, Logger as Pino } from 'pino';
+import { currentTrace } from '../tracing/trace-context';
 
 /** Shared Expo log keys (see CLAUDE.md "Logging"); Loki labels by these names only. */
 export interface JsonLoggerOptions {
@@ -49,6 +50,12 @@ export function createPino(
         level: (label) => ({
           level: label === 'fatal' ? 'ERROR' : label.toUpperCase(),
         }),
+      },
+      // Lines written while handling a request carry its trace id, the key
+      // Loki uses to join one request across services.
+      mixin() {
+        const trace = currentTrace();
+        return trace === undefined ? {} : { traceId: trace.traceId };
       },
     },
     pino.multistream(streams),

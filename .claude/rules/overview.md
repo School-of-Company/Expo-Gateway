@@ -33,6 +33,7 @@ expo-gateway/
 │   ├── proxy/                        # Catch-all controller, route resolution, load balancing,
 │   │                                 # request-metrics middleware, background Eureka poller
 │   ├── cors/                         # Credentialed CORS + Origin check on writes (optional `cors` config)
+│   ├── tracing/                      # W3C `traceparent` context (AsyncLocalStorage) + its middleware
 │   ├── metrics/                      # MetricsService (prom-client) + separate-port /metrics server
 │   └── health/                       # GET /health only
 ├── monitoring/                       # Prometheus config + alert rules, Grafana provisioning + dashboard
@@ -47,6 +48,7 @@ expo-gateway/
 
 ```
 Client → Gateway
+  traceContextMiddleware (always start a trace; drop the client's trace headers, forward the gateway's span)
   HttpAccessLogMiddleware (one `HttpAccess` line when the response ends)
   CorsMiddleware (only with `cors`: preflight 204/403, foreign-Origin write 403)
   ThrottlerGuard (IP-based, 429 on exceed)
