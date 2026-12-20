@@ -80,6 +80,13 @@ commit it.
   else is dropped so a crafted claim cannot inject header content.
 - The role is the one baked into the token at issue time; a role change takes effect after re-login.
 
+## Trace Headers (`traceparent`, `tracestate`)
+
+- `traceContextMiddleware` always starts a new trace. It ignores a client's `traceparent` and removes
+  its `tracestate` before forwarding, so a client cannot pick the `traceId` (and mix its requests
+  with others in the logs) or send `tracestate` to every backend. Do not join a client trace here.
+- Backends get only the gateway's own `traceparent`. `X-Trace-Id` on the response is the new id.
+
 ## Public Paths
 
 - `publicPaths` entries are `"/path"` (any method, prefix match) or `"METHOD /path"` (that method and

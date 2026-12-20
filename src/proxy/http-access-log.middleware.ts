@@ -3,6 +3,7 @@ import type { NextFunction, Request, Response } from 'express';
 import { readHttpAccessLogEnabled } from '../bootstrap/env';
 import { GatewayConfigService } from '../config/gateway-config.service';
 import { isDocsPath } from '../docs/docs.paths';
+import { currentTrace, runWithTrace } from '../tracing/trace-context';
 import { isGatewayOwnedPath } from './gateway-owned-paths';
 import { RouteResolverService } from './route-resolver.service';
 
@@ -14,8 +15,8 @@ import { RouteResolverService } from './route-resolver.service';
  * The path never carries the query string (it can hold phone numbers or
  * tokens), and no header, cookie or body is logged. `/health` and the docs
  * screen with its OpenAPI fetches are skipped; `/metrics` has its own port.
- * The gateway has no async trace context, so there is nothing to carry over
- * into the `finish` callback.
+ * The trace is captured here because AsyncLocalStorage can be lost in the
+ * `finish` callback.
  */
 @Injectable()
 export class HttpAccessLogMiddleware implements NestMiddleware {
@@ -36,6 +37,7 @@ export class HttpAccessLogMiddleware implements NestMiddleware {
     }
 
     const startedAt = process.hrtime.bigint();
+    const trace = currentTrace();
     let logged = false;
     const log = (status: number) => {
       if (logged) {
@@ -45,12 +47,19 @@ export class HttpAccessLogMiddleware implements NestMiddleware {
       const ms = Math.round(Number(process.hrtime.bigint() - startedAt) / 1e6);
       const app = this.routeResolver.resolve(path);
       const message = `${req.method} ${path} status: ${status} (${ms}ms)${app ? ` -> ${app}` : ''}`;
-      if (status >= 500 || status === 499) {
-        this.logger.error(message);
-      } else if (status >= 400) {
-        this.logger.warn(message);
+      const emit = () => {
+        if (status >= 500 || status === 499) {
+          this.logger.error(message);
+        } else if (status >= 400) {
+          this.logger.warn(message);
+        } else {
+          this.logger.log(message);
+        }
+      };
+      if (trace === undefined) {
+        emit();
       } else {
-        this.logger.log(message);
+        runWithTrace(trace, emit);
       }
     };
 
